@@ -2046,6 +2046,21 @@ class ConditionReportExtractor:
                 best = (bottom, text)
         return best[1] if best else None
 
+    _KNOWN_ITEM_KEYS = None
+
+    @classmethod
+    def _known_item_key(cls, name):
+        return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+    @classmethod
+    def _is_known_item(cls, name):
+        if cls._KNOWN_ITEM_KEYS is None:
+            cls._KNOWN_ITEM_KEYS = {cls._known_item_key(it)
+                                    for rooms in ROOM_CONFIGS.values()
+                                    for items in (rooms.values() if isinstance(rooms, dict) else [])
+                                    for it in (items if isinstance(items, (list, tuple)) else [])}
+        return cls._known_item_key(name) in cls._KNOWN_ITEM_KEYS
+
     def _extract_rooms_generic(self):
         rooms = []
         current_room = None
@@ -2056,6 +2071,7 @@ class ConditionReportExtractor:
             if not found:
                 continue
             words = None
+            first_row_on_page = True
 
             page_text = None
 
@@ -2089,6 +2105,15 @@ class ConditionReportExtractor:
                             continue
                         if not rooms:
                             continue
+                        was_first_row = first_row_on_page
+                        first_row_on_page = False
+                        if (was_first_row and rooms[-1]["items"]
+                                and not any(str(c).strip() for c in row[1:] if c)):
+                            prev = rooms[-1]["items"][-1]
+                            joined = prev["item_name"].rstrip() + " " + name
+                            if self._is_known_item(joined) and not self._is_known_item(prev["item_name"]):
+                                prev["item_name"] = joined   # item name cut by the page break
+                                continue
                         rooms[-1]["items"].append(
                             self._parse_row_by_header(name, row, rotated))
                     continue
@@ -2149,6 +2174,21 @@ class ConditionReportExtractor:
                         for c in row[1:] if c
                     )
 
+                    was_first_row = first_row_on_page
+                    first_row_on_page = False
+                    # A row split by a page break: the item name continues at the top
+                    # of the next page with nothing else in the row ("doors/doorway"
+                    # at the foot of one page, "frames" on the next). That fragment is
+                    # the rest of the previous item, not a new item. Only joined when
+                    # the joined name is a standard item and the cut one is not, so a
+                    # genuine unfilled item at the top of a page is never swallowed.
+                    if (not has_yn and was_first_row and rooms and rooms[-1]["items"]
+                            and not any(str(c).strip() for c in row[1:] if c)):
+                        prev = rooms[-1]["items"][-1]
+                        joined = prev["item_name"].rstrip() + " " + first_cell.strip()
+                        if self._is_known_item(joined) and not self._is_known_item(prev["item_name"]):
+                            prev["item_name"] = joined
+                            continue
                     if not has_yn and len(first_cell) > 2:
                         # An unfilled component row (e.g. "Door" with no Y/N) is
                         # an item without a recorded condition - not a new area.
