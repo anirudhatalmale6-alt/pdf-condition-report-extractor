@@ -3,6 +3,8 @@ APP_NAME = "ORBAS"
 
 CLOUD_SYNC_URL = "https://app.orbas.com.au/api/sync"
 LICENSE_VALIDATE_URL = "https://app.orbas.com.au/api/license/validate"
+# "Yes, Proceed" in the Download Successful popup opens the ORBAS JSON Converter here (change for production)
+JSON_CONVERTER_URL = "https://trial.orbas.com.au/module/json_converted"
 # Fixed product identifier expected by the ORBAS licence-activation endpoint.
 PRODUCT_CODE = "ORBAS_EXTRACTOR"
 

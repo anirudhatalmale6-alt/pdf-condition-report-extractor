@@ -30,7 +30,7 @@ try:
 except Exception:
     _DND_AVAILABLE = False
 
-from .config import APP_NAME, VERSION, JURISDICTIONS, REPORT_TYPES
+from .config import APP_NAME, VERSION, JURISDICTIONS, REPORT_TYPES, JSON_CONVERTER_URL
 from .extractor import extract_pdf, detect_jurisdiction, classify_pdf_format
 from .license import (
     validate_license,
@@ -999,6 +999,83 @@ class OrbasApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _show_download_success(self):
+        """'Download Successful' popup (product owner design, Dec 2026): next step = import in the JSON Converter."""
+        if getattr(self, "_dl_popup", None) is not None and self._dl_popup.winfo_exists():
+            self._dl_popup.lift()
+            return
+        GREEN_T, LIGHT, LBORDER, NAVY, TEXT, LINE = "#007653", "#EFF7F3", "#D5EAE0", "#10162D", "#334155", "#DCE3E8"
+        ui = self.font_ui[0]
+        top = tk.Toplevel(self.root)
+        self._dl_popup = top
+        top.title("Download Successful")
+        top.configure(bg="#ffffff")
+        top.resizable(False, False)
+        top.transient(self.root)
+
+        def close(_e=None):
+            try:
+                top.grab_release()
+            except tk.TclError:
+                pass
+            top.destroy()
+            self._dl_popup = None
+
+        def proceed():
+            close()
+            webbrowser.open(JSON_CONVERTER_URL, new=2)
+
+        head = tk.Frame(top, bg=LIGHT, highlightthickness=0)
+        head.pack(fill="x")
+        tk.Label(head, text="Download Successful", bg=LIGHT, fg=NAVY, font=(ui, 13, "bold"),
+                 anchor="w").pack(side="left", padx=18, pady=12)
+        tk.Button(head, text="\u2715", command=close, bg=LIGHT, fg="#64748B", activebackground="#DCECE4",
+                  relief="flat", bd=0, font=(ui, 11), cursor="hand2").pack(side="right", padx=12)
+        tk.Frame(top, bg=LBORDER, height=1).pack(fill="x")
+
+        body = tk.Frame(top, bg="#ffffff")
+        body.pack(fill="both", padx=22, pady=(20, 18))
+        icon = tk.Canvas(body, width=62, height=62, bg="#ffffff", highlightthickness=0)
+        icon.create_oval(2, 2, 60, 60, fill="#E5F3EC", outline="")
+        icon.create_oval(16, 16, 46, 46, outline=GREEN_T, width=2)
+        icon.create_line(23, 31, 29, 37, 40, 25, fill=GREEN_T, width=2, capstyle="round", joinstyle="round")
+        icon.pack(pady=(0, 12))
+        tk.Label(body, text="Your report data has been downloaded successfully.", bg="#ffffff", fg=TEXT,
+                 font=(ui, 10)).pack(pady=(0, 16))
+        step = tk.Frame(body, bg=LIGHT, highlightbackground=LBORDER, highlightthickness=1)
+        step.pack(fill="x")
+        tk.Label(step, text="\u2191  Next step: Import Report Data", bg=LIGHT, fg=GREEN_T, font=(ui, 10, "bold"),
+                 anchor="w").pack(fill="x", padx=14, pady=(12, 4))
+        tk.Label(step, text="Upload the downloaded file to the JSON Converter to import your report data into ORBAS.",
+                 bg=LIGHT, fg=TEXT, font=(ui, 9), wraplength=400, justify="left", anchor="w").pack(fill="x", padx=14, pady=(0, 12))
+        tk.Label(body, text="Would you like to proceed to the JSON Converter now?", bg="#ffffff", fg=TEXT,
+                 font=(ui, 9)).pack(pady=(16, 0))
+
+        tk.Frame(top, bg=LINE, height=1).pack(fill="x")
+        foot = tk.Frame(top, bg="#ffffff")
+        foot.pack(fill="x", padx=22, pady=14)
+        no_wrap = tk.Frame(foot, bg="#CBD5E1")   # 1px light border, as in the design
+        no_wrap.pack(side="left", expand=True, fill="x", padx=(0, 6))
+        no_btn = tk.Button(no_wrap, text="No, Close", command=close, bg="#ffffff", fg=NAVY, activebackground="#F5F7F9",
+                           relief="flat", bd=0, highlightthickness=0, font=(ui, 10, "bold"), cursor="hand2", padx=10, pady=8)
+        no_btn.pack(fill="x", padx=1, pady=1)
+        tk.Button(foot, text="Yes, Proceed  \u2192", command=proceed, bg=BRAND_GREEN, fg="#ffffff",
+                  activebackground=BRAND_GREEN_DK, activeforeground="#ffffff", relief="flat", bd=0,
+                  font=(ui, 10, "bold"), cursor="hand2", padx=10, pady=9).pack(side="left", expand=True, fill="x", padx=(6, 0))
+
+        top.bind("<Escape>", close)
+        top.protocol("WM_DELETE_WINDOW", close)
+        top.update_idletasks()
+        w, h = 480, top.winfo_reqheight()
+        x = self.root.winfo_rootx() + max(0, (self.root.winfo_width() - w) // 2)
+        y = self.root.winfo_rooty() + max(0, (self.root.winfo_height() - h) // 2)
+        top.geometry("%dx%d+%d+%d" % (w, h, x, y))
+        try:
+            top.grab_set()
+        except tk.TclError:
+            pass
+        no_btn.focus_set()
+
     def _reset_save_btn(self):
         if self.extracted_json and not self.extracting and not getattr(self, "_saving", False):
             self.save_btn.configure(state="normal", bg=GREEN, text="Save JSON")
@@ -1150,6 +1227,7 @@ class OrbasApp:
                     self.save_btn.configure(state="normal", bg=BRAND_GREEN_DK, text="✓ Saved")
                     self.root.after(2500, self._reset_save_btn)
                 self._set_status(self.status_label, "JSON saved" + size + ": " + msg[1], "ok")
+                self._show_download_success()
             else:
                 if ready:
                     self.save_btn.configure(state="normal", bg=GREEN, text="Save JSON")
