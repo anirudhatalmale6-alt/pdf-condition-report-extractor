@@ -1,4 +1,4 @@
-VERSION = "3.7.40"
+VERSION = "3.7.41"
 APP_NAME = "ORBAS"
 
 CLOUD_SYNC_URL = "https://app.orbas.com.au/api/sync"
@@ -18,6 +18,11 @@ JURISDICTIONS = [
     ("ACT", "Australian Capital Territory"),
     ("NT", "Northern Territory"),
 ]
+
+# Jurisdictions ORBAS officially supports. Reports from any other state are refused (no JSON is produced).
+# Adding a state later = add its code here (and in the ORBAS app setting), then re-test.
+INCLUDED_JURISDICTIONS = ("NSW",)
+SUPPORTED_JURISDICTIONS = [(c, n) for c, n in JURISDICTIONS if c in INCLUDED_JURISDICTIONS]
 
 REPORT_TYPES = [
     ("auto", "Auto Detect"),

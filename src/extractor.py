@@ -3618,8 +3618,33 @@ def classify_pdf_format(pdf_path):
         doc.close()
 
 
-def detect_jurisdiction(pdf_path):
-    """Auto-detect Australian jurisdiction from PDF content."""
+class JurisdictionNotIncluded(Exception):
+    """The report is from a state ORBAS does not (yet) support. Its message is shown to the user as is."""
+
+
+def _jur_name(code):
+    from .config import JURISDICTIONS
+    return dict(JURISDICTIONS).get(code, code)
+
+
+def check_jurisdiction_included(pdf_path, selected):
+    """Refuse a report from a jurisdiction that is not officially included (config.INCLUDED_JURISDICTIONS).
+    Checks both the state the user chose and the state the PDF itself names, so choosing 'NSW' for a
+    Victorian report does not get past it. A PDF without any state markers is judged by the user's choice."""
+    from .config import INCLUDED_JURISDICTIONS
+    included = ", ".join(INCLUDED_JURISDICTIONS)
+    if selected and selected != "auto" and selected not in INCLUDED_JURISDICTIONS:
+        raise JurisdictionNotIncluded(
+            "{} ({}) reports are not supported yet. ORBAS currently supports {} only.".format(selected, _jur_name(selected), included))
+    found = detect_jurisdiction(pdf_path, with_evidence=True)
+    if found and found not in INCLUDED_JURISDICTIONS:
+        raise JurisdictionNotIncluded(
+            "This report is from {} ({}). ORBAS currently supports {} only, so it was not extracted.".format(found, _jur_name(found), included))
+
+
+def detect_jurisdiction(pdf_path, with_evidence=False):
+    """Auto-detect Australian jurisdiction from PDF content.
+    with_evidence=True: return None when the PDF names no state at all (instead of the NSW default)."""
     doc = fitz.open(pdf_path)
     try:
         text = ""
@@ -3666,7 +3691,7 @@ def detect_jurisdiction(pdf_path):
 
         if scores:
             return max(scores, key=scores.get)
-        return "NSW"
+        return None if with_evidence else "NSW"
     finally:
         doc.close()
 
@@ -3700,6 +3725,7 @@ def extract_pdf(pdf_path, jurisdiction="NSW", report_type="auto", output_dir=Non
                 save_images=True, embed_images=False, enable_ocr=True, app=None):
     """app: which ORBAS extractor ran it ("desktop", "web", "cli"), recorded in the
     JSON's extraction block."""
+    check_jurisdiction_included(pdf_path, jurisdiction)
     extractor = ConditionReportExtractor(pdf_path, jurisdiction, report_type)
     return extractor.extract(output_dir=output_dir, save_images=save_images,
                              embed_images=embed_images, enable_ocr=enable_ocr, app=app)
