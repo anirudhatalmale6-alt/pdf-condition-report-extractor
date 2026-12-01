@@ -1,4 +1,4 @@
-VERSION = "3.7.40"
+VERSION = "3.7.41"
 APP_NAME = "ORBAS"
 
 CLOUD_SYNC_URL = "https://app.orbas.com.au/api/sync"
