@@ -30,7 +30,7 @@ try:
 except Exception:
     _DND_AVAILABLE = False
 
-from .config import APP_NAME, VERSION, JURISDICTIONS, REPORT_TYPES, JSON_CONVERTER_URL
+from .config import APP_NAME, VERSION, SUPPORTED_JURISDICTIONS as JURISDICTIONS, REPORT_TYPES, JSON_CONVERTER_URL
 from .extractor import extract_pdf, detect_jurisdiction, classify_pdf_format
 from .license import (
     validate_license,

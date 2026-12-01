@@ -19,6 +19,11 @@ JURISDICTIONS = [
     ("NT", "Northern Territory"),
 ]
 
+# Jurisdictions ORBAS officially supports. Reports from any other state are refused (no JSON is produced).
+# Adding a state later = add its code here (and in the ORBAS app setting), then re-test.
+INCLUDED_JURISDICTIONS = ("NSW",)
+SUPPORTED_JURISDICTIONS = [(c, n) for c, n in JURISDICTIONS if c in INCLUDED_JURISDICTIONS]
+
 REPORT_TYPES = [
     ("auto", "Auto Detect"),
     ("move_in", "Move In Report"),
